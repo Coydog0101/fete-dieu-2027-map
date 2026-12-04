@@ -89,7 +89,9 @@ a{color:#7a3b16}
 .baseswitch button[aria-pressed="true"]{background:var(--oxblood);color:#fff}
 .leaflet-control-scale-line{font:600 12px var(--body);border-color:#22201c;background:rgba(255,255,255,.85)}
 .leaflet-control-layers{font:14px var(--body)}
-.homebtn a{font:700 15px var(--display)!important}
+.homebtn a{width:auto!important;display:flex!important;align-items:center;gap:6px;padding:0 10px;font:600 14px/30px var(--display)!important;letter-spacing:.05em;text-transform:uppercase;color:#22201c!important}
+.homebtn a:hover{color:var(--oxblood)!important}
+.homebtn svg{width:16px;height:16px;flex:none}
 </style>
 </head>
 <body>
@@ -221,7 +223,7 @@ L.control.layers(null,{'Pilgrimage stops':stopLayer,'River route':routeLayer,'Ot
 
 // home button
 const Home=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar homebtn');
-  d.innerHTML='<a href="#" title="Show the whole route" role="button" aria-label="Show the whole route">⌂</a>';
+  d.innerHTML='<a href="#" title="Zoom to the full extent of the route" role="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/><rect x="5" y="5" width="6" height="6" rx=".5" stroke-width="1.4"/></svg>Full extent</a>';
   L.DomEvent.on(d,'click',e=>{L.DomEvent.preventDefault(e);fitAll()});L.DomEvent.disableClickPropagation(d);return d}});
 new Home().addTo(map);
 
