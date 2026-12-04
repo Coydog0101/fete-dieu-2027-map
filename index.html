@@ -2,18 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fête-Dieu du Mississippi 2027 · River Map</title>
-<meta name="description" content="Map of the 2027 Fête-Dieu du Mississippi Eucharistic pilgrimage, St. Louis to New Orleans, December 3–9, 2027.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+<meta name="description" content="Interactive map of the 2027 Fête-Dieu du Mississippi Eucharistic pilgrimage, St. Louis to New Orleans, December 3–9, 2027.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
 <style>
-:root{ /* single deliberate look: engraved parchment map on a walnut ground */
-  --ground:#2b2019; --ink:#e9dbb8; color-scheme:dark }
-html,body{background:var(--ground)}
-body{color:var(--ink);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px}
-.sheet{max-width:1088px;margin:0 auto;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+/* Layout: full-screen app. Map pane (pan/zoom) + itinerary panel (right on desktop, bottom sheet on phones). */
+:root{
+  --walnut:#2b2019; --walnut-2:#3a2c21; --parch:#f3e8cc; --parch-2:#e9dbb8; --ink:#2a1c10; --ink-soft:#5a4128;
+  --oxblood:#7a1f1a; --gold:#b08a2e; --river:#28505f;
+  --serif:"IM Fell English",Georgia,"Times New Roman",serif; --sc:"IM Fell English SC","IM Fell English",Georgia,serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--walnut);color:var(--parch-2);font-family:var(--serif)}
+.app{height:100%;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 370px;grid-template-rows:minmax(0,1fr)}
+.stage{position:relative;overflow:hidden;background:var(--walnut)}
+.stage svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.stage svg.map.dragging{cursor:grabbing}
+.stage svg.map.moving [filter]{display:none}
 
-.map{display:block;width:100%;height:auto;font-family:"IM Fell English",Georgia,"Times New Roman",serif}
+/* zoom controls */
+.controls{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px;z-index:2}
+.controls button{width:42px;height:42px;display:grid;place-items:center;background:var(--parch);color:var(--ink);border:1px solid var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.35);font:22px/1 var(--serif);cursor:pointer;padding:0}
+.controls button:hover{background:#fbf5e4}
+.controls button:focus-visible,.panel button:focus-visible,.panel a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.controls svg{width:20px;height:20px}
+.hint{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(43,32,25,.88);color:var(--parch-2);border:1px solid rgba(176,138,46,.6);padding:7px 14px;font-style:italic;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.hint.gone{opacity:0}
+
+/* stops on the map */
+.map .stop{cursor:pointer}
+.map .stop:hover circle:nth-of-type(2),.map .stop:focus-visible circle:nth-of-type(2){stroke:#f6dc8a;stroke-width:3}
+.map .stop:focus{outline:none}
+.map .stop.sel circle:nth-of-type(2){fill:#9b2a22;stroke:#f6dc8a;stroke-width:3}
+.map .selring{fill:none;stroke:#f6dc8a;stroke-width:2.5;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){.map .selring{animation:pulse 1.8s ease-out infinite}}
+@keyframes pulse{0%{stroke-opacity:.95;stroke-width:3}100%{stroke-opacity:0;stroke-width:.5}}
+
+/* panel */
+.panel{background:var(--parch);color:var(--ink);border-left:3px double var(--gold);display:flex;flex-direction:column;min-height:0}
+.phead{padding:20px 22px 14px;border-bottom:1px solid rgba(74,53,32,.25);background:linear-gradient(var(--parch),#efe2c2)}
+.eyebrow{font:13px var(--sc);letter-spacing:2px;color:var(--oxblood)}
+.phead h1{margin:2px 0 0;font:400 30px/1.05 var(--sc);text-wrap:balance}
+.phead h1 em{display:block;font:italic 22px var(--serif);color:var(--oxblood)}
+.phead p{margin:8px 0 0;font-style:italic;font-size:15px;color:var(--ink-soft)}
+.pbody{flex:1;overflow:auto;padding:6px 22px 16px;min-height:0}
+.pfoot{padding:12px 22px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(74,53,32,.25);font-size:14px;color:var(--ink-soft);display:flex;flex-direction:column;gap:6px}
+.pfoot a{color:var(--oxblood)}
+
+/* list view */
+.day{margin-top:14px}
+.day h2{margin:0 0 4px;font:400 15px var(--sc);color:var(--oxblood);letter-spacing:.5px}
+.day h2 span{font:italic 14px var(--serif);color:var(--ink-soft);letter-spacing:0}
+.srow{width:100%;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;margin:0;background:none;border:0;border-bottom:1px dotted rgba(74,53,32,.3);color:var(--ink);font:16px var(--serif);text-align:left;cursor:pointer}
+.srow:hover{background:rgba(176,138,46,.14)}
+.srow .t{font-variant-numeric:tabular-nums;color:var(--ink-soft);font-size:14px}
+.med{width:24px;height:24px;border-radius:50%;background:var(--oxblood);color:var(--parch);display:grid;place-items:center;font:bold 12px Georgia,serif;box-shadow:0 0 0 1.5px var(--gold)}
+
+/* detail view */
+.back{background:none;border:0;padding:12px 0 4px;color:var(--oxblood);font:15px var(--serif);cursor:pointer}
+.dtitle{display:flex;gap:12px;align-items:center;margin-top:6px}
+.dtitle .med{width:38px;height:38px;font-size:16px;flex:none}
+.dtitle h2{margin:0;font:400 27px/1.1 var(--sc)}
+.dtitle h2 small{font-size:18px}
+.ddate{margin:10px 0 2px;font:italic 17px var(--serif);color:var(--oxblood)}
+.dfeast{margin:0;font-style:italic;color:var(--ink-soft);font-size:15px}
+.act{margin:14px 0 4px;padding:10px 12px;border:1px solid var(--gold);background:#fbf5e4;font:17px var(--sc);display:flex;gap:10px;align-items:center}
+.act svg{flex:none;width:18px;height:22px;fill:var(--oxblood)}
+dl.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:14px 0 0;font-size:16px}
+dl.facts dt{color:var(--ink-soft);font-style:italic}
+dl.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.steps{display:flex;gap:10px;margin-top:20px}
+.steps button{flex:1;padding:10px;background:var(--parch-2);border:1px solid var(--gold);color:var(--ink);font:15px var(--serif);cursor:pointer}
+.steps button:hover:not(:disabled){background:#fbf5e4}
+.steps button:disabled{opacity:.4;cursor:default}
+
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .panel{border-left:0;border-top:3px double var(--gold);max-height:46dvh}
+  .phead{padding:12px 16px 10px}
+  .phead h1{font-size:22px}.phead h1 em{display:inline;font-size:18px}
+  .phead p{display:none}
+  .pbody{padding:2px 16px 12px}
+  .pfoot{padding:8px 16px calc(10px + env(safe-area-inset-bottom));font-size:13px}
+  .hint{font-size:13px;white-space:normal;width:max-content;max-width:calc(100% - 120px);text-align:center;left:auto;right:max(14px,env(safe-area-inset-right));transform:none}
+}
+.map{display:block;font-family:"IM Fell English",Georgia,"Times New Roman",serif}
 .map text{fill:#3b2a1a}
 .map .state{font-family:"IM Fell English SC","IM Fell English",Georgia,serif;font-size:19px;letter-spacing:7px;fill:#8a3b24;fill-opacity:.62;text-anchor:middle}
 .map .river{font-style:italic;font-size:13px;fill:#28505f;text-anchor:middle;letter-spacing:.5px}
@@ -42,17 +118,12 @@ body{color:var(--ink);padding-left:max(16px,env(safe-area-inset-left,0px));paddi
 .map .deg{font-size:11px;text-anchor:middle;fill:#3b2a1a}
 .map .foot{font-family:"IM Fell English",Georgia,serif;font-style:italic;font-size:15px;text-anchor:middle;letter-spacing:1.5px;fill:#5a4128}
 .map .foot.top{font-size:12.5px;letter-spacing:1px}
-
-
-.bar{max-width:1088px;margin:20px auto 0;display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-family:"IM Fell English",Georgia,serif}
-.bar a{color:#2b2019;background:#e9dbb8;border:1px solid #b08a2e;padding:10px 18px;text-decoration:none;font-size:17px;letter-spacing:.3px}
-.bar a:hover,.bar a:focus-visible{background:#f3e8cc;outline:2px solid #b08a2e;outline-offset:2px}
-.note{max-width:1088px;margin:14px auto 0;text-align:center;font-family:"IM Fell English",Georgia,serif;font-style:italic;color:#cdbb93;font-size:15px}
 </style>
 </head>
 <body>
-<div class="sheet">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1088 1680" class="map" role="img" aria-label="Map of the Mississippi River from St. Louis to New Orleans showing the 14 stops of the 2027 Fête-Dieu du Mississippi">
+<div class="app">
+  <main class="stage" id="stage">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1088 1680" class="map" role="img" aria-label="Map of the Mississippi River from St. Louis to New Orleans showing the 14 stops of the 2027 Fête-Dieu du Mississippi">
 <defs>
 <filter id="paper" x="0" y="0" width="100%" height="100%">
   <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="7" result="n"/>
@@ -432,11 +503,181 @@ body{color:var(--ink);padding-left:max(16px,env(safe-area-inset-left,0px));paddi
 <text x="544.0" y="18" class="foot top">Proposed tentative schedule · Pilgrimage of the Blessed Sacrament on the Mississippi</text>
 <rect width="1088" height="1680" filter="url(#paper)" style="pointer-events:none"/>
 </svg>
+    <div class="controls" aria-label="Map zoom">
+      <button type="button" id="zin" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" id="zout" aria-label="Zoom out" title="Zoom out">−</button>
+      <button type="button" id="zfit" aria-label="Show the whole map" title="Show the whole map"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button>
+    </div>
+    <div class="hint" id="hint">Scroll or pinch to zoom · drag to move · tap a numbered stop</div>
+  </main>
+  <aside class="panel" aria-live="polite">
+    <header class="phead">
+      <div class="eyebrow">Eucharistic Pilgrimage · Dec 3–9, 2027</div>
+      <h1>Fête-Dieu <em>du Mississippi</em></h1>
+      <p>St. Louis to New Orleans by river, marking 300 years since the original St. Louis Cathedral and the arrival of the Ursulines.</p>
+    </header>
+    <div class="pbody" id="pbody"></div>
+    <footer class="pfoot">
+      <span><a href="fete-dieu-2027-river-map-11x17.pdf">Printable map (PDF, 11 × 17)</a></span>
+      <span><em>Proposed tentative schedule. Times and stops may change.</em></span>
+    </footer>
+  </aside>
 </div>
-<div class="bar">
-<a href="fete-dieu-2027-river-map-11x17.pdf" download>Download PDF (11 × 17, for printing)</a>
-<a href="fete-dieu-2027-river-map.jpg" download>Download image (JPG)</a>
-</div>
-<p class="note">Proposed tentative schedule. Times and stops may change.</p>
+<script>
+(function(){
+const STOPS=[
+ {n:1,name:"St. Louis",st:"MO",day:"Fri, Dec 3",arr:"3:00 PM",dep:"8:00 PM",dur:"5 hours",mile:"Upper Mississippi mile 175",dist:null,time:null,act:"Mass and Procession"},
+ {n:2,name:"Cape Girardeau",st:"MO",day:"Sat, Dec 4",arr:"7:15 AM",dep:"10:15 AM",dur:"3 hours",mile:"Upper Mississippi mile 50",dist:"129.5 miles",time:"11 hr 15 min",act:"Holy Hour"},
+ {n:3,name:"New Madrid",st:"MO",day:"Sat, Dec 4",arr:"8:45 PM",dep:"11:45 PM",dur:"3 hours",mile:"Lower Mississippi mile 885",dist:"120.6 miles",time:"10 hr 30 min",act:"Holy Hour"},
+ {n:4,name:"Caruthersville",st:"MO",day:"Sun, Dec 5",arr:"3:45 AM",dep:"7:45 AM",dur:"4 hours",mile:"Lower Mississippi mile 846",dist:"45.4 miles",time:"4 hr",act:"Holy Hour"},
+ {n:5,name:"Memphis",st:"TN",day:"Sun, Dec 5",arr:"5:30 PM",dep:"9:30 PM",dur:"4 hours",mile:"Lower Mississippi mile 725",dist:"111.7 miles",time:"9 hr 45 min",act:"Holy Hour"},
+ {n:6,name:"Helena",st:"AR",day:"Mon, Dec 6",arr:"4:15 AM",dep:"7:15 AM",dur:"3 hours",mile:"Lower Mississippi mile 661",dist:"77.5 miles",time:"6 hr 45 min",act:"Holy Hour"},
+ {n:7,name:"Greenville",st:"MS",day:"Mon, Dec 6",arr:"7:15 PM",dep:"10:15 PM",dur:"3 hours",mile:"Lower Mississippi mile 537",dist:"137.6 miles",time:"12 hr",act:"Holy Hour"},
+ {n:8,name:"Vicksburg",st:"MS",day:"Tue, Dec 7",arr:"7:45 AM",dep:"10:45 AM",dur:"3 hours",mile:"Lower Mississippi mile 436",dist:"108.9 miles",time:"9 hr 30 min",act:"Holy Hour"},
+ {n:9,name:"St. Joseph",st:"LA",day:"Tue, Dec 7",arr:"2:30 PM",dep:"5:30 PM",dur:"3 hours",mile:"Lower Mississippi mile 394",dist:"42 miles",time:"3 hr 45 min",act:"Holy Hour"},
+ {n:10,name:"Natchez",st:"MS",day:"Tue, Dec 7",arr:"8:30 PM",dep:"11:30 PM",dur:"3 hours",mile:"Lower Mississippi mile 362",dist:"33.9 miles",time:"3 hr",act:"Holy Hour"},
+ {n:11,name:"Angola",st:"LA",day:"Wed, Dec 8",arr:"4:45 AM",dep:"7:45 AM",dur:"3 hours",mile:"Lower Mississippi mile 295",dist:"59.2 miles",time:"5 hr 15 min",act:"Holy Hour"},
+ {n:12,name:"Baton Rouge",st:"LA",day:"Wed, Dec 8",arr:"2:15 PM",dep:"5:15 PM",dur:"3 hours",mile:"Lower Mississippi mile 235",dist:"75 miles",time:"6 hr 30 min",act:"Holy Hour"},
+ {n:13,name:"Convent",st:"LA",day:"Wed, Dec 8",arr:"11:45 PM",dep:"2:45 AM (Thu, Dec 9)",dur:"3 hours",mile:"Lower Mississippi mile 160",dist:"74 miles",time:"6 hr 30 min",act:"Holy Hour"},
+ {n:14,name:"New Orleans",st:"LA",day:"Thu, Dec 9",arr:"8:15 AM",dep:"12:15 PM",dur:"4 hours",mile:"Lower Mississippi mile 95",dist:"63.2 miles",time:"5 hr 30 min",act:"Procession and Holy Hour"}
+];
+const FEAST={"Fri, Dec 3":"St. Francis Xavier","Sat, Dec 4":"St. John Damascene","Sun, Dec 5":"Second Sunday of Advent","Mon, Dec 6":"St. Nicholas","Tue, Dec 7":"St. Ambrose","Wed, Dec 8":"The Immaculate Conception","Thu, Dec 9":"St. Juan Diego"};
+
+const svg=document.querySelector('svg.map');
+const stage=document.getElementById('stage');
+const pbody=document.getElementById('pbody');
+const hint=document.getElementById('hint');
+const VB0=svg.viewBox.baseVal; const FULL={x:VB0.x,y:VB0.y,w:VB0.width,h:VB0.height};
+let vb={...FULL};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MINW=FULL.w/14;
+
+function apply(){svg.setAttribute('viewBox',vb.x+' '+vb.y+' '+vb.w+' '+vb.h)}
+function clamp(){
+  vb.w=Math.min(Math.max(vb.w,MINW),FULL.w*1.0); vb.h=vb.w*FULL.h/FULL.w;
+  const cx=Math.min(Math.max(vb.x+vb.w/2,FULL.x),FULL.x+FULL.w), cy=Math.min(Math.max(vb.y+vb.h/2,FULL.y),FULL.y+FULL.h);
+  vb.x=cx-vb.w/2; vb.y=cy-vb.h/2;
+}
+function toSvg(cx,cy){const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());return p}
+let idleT;
+function moving(){svg.classList.add('moving');clearTimeout(idleT);idleT=setTimeout(()=>svg.classList.remove('moving'),220)}
+function zoomAt(f,cx,cy){
+  const p=toSvg(cx,cy); const nw=Math.min(Math.max(vb.w/f,MINW),FULL.w); f=vb.w/nw;
+  vb.x=p.x-(p.x-vb.x)/f; vb.y=p.y-(p.y-vb.y)/f; vb.w=nw; vb.h=nw*FULL.h/FULL.w; clamp(); apply(); moving(); dismissHint();
+}
+function centerClient(){const r=svg.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
+let anim;
+function animateTo(t){
+  cancelAnimationFrame(anim);
+  if(reduce){vb={...t};clamp();apply();return}
+  const s={...vb},D=550;let t0=null;
+  const step=now=>{if(t0===null)t0=now;let k=Math.min(1,Math.max(0,(now-t0)/D));k=1-Math.pow(1-k,3);
+    vb={x:s.x+(t.x-s.x)*k,y:s.y+(t.y-s.y)*k,w:s.w+(t.w-s.w)*k,h:s.h+(t.h-s.h)*k};apply();moving();
+    if(k<1)anim=requestAnimationFrame(step);else{clamp();apply()}};
+  anim=requestAnimationFrame(step);
+}
+
+// wheel
+svg.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(anim);const f=Math.exp(-e.deltaY*(e.deltaMode===1?0.05:0.0022));zoomAt(f,e.clientX,e.clientY)},{passive:false});
+
+// pointers: drag + pinch, with tap detection
+const ptrs=new Map(); let start=null, last=null, pinch=null, downTarget=null;
+svg.addEventListener('pointerdown',e=>{
+  cancelAnimationFrame(anim);
+  svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){start={x:e.clientX,y:e.clientY};last={...start};downTarget=e.target;svg.classList.add('dragging')}
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};start=null}
+});
+svg.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2&&pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    const s=svg.getScreenCTM().a; vb.x-=(mx-pinch.mx)/s; vb.y-=(my-pinch.my)/s; clamp(); apply();
+    zoomAt(d/pinch.d,mx,my); pinch={d,mx,my}; return}
+  if(ptrs.size===1&&last){const s=svg.getScreenCTM().a; vb.x-=(e.clientX-last.x)/s; vb.y-=(e.clientY-last.y)/s; last={x:e.clientX,y:e.clientY}; clamp(); apply(); moving();
+    if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>6)dismissHint()}
+});
+function up(e){
+  if(!ptrs.has(e.pointerId))return; ptrs.delete(e.pointerId);
+  if(ptrs.size<2)pinch=null;
+  if(ptrs.size===0){svg.classList.remove('dragging');
+    if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=6){const g=downTarget&&downTarget.closest&&downTarget.closest('.stop');if(g)select(+g.dataset.n,true)}
+    start=last=null}
+  else{const p=[...ptrs.values()][0];last={...p};start=null}
+}
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+
+// buttons & keys
+document.getElementById('zin').onclick=()=>{const [x,y]=centerClient();zoomAt(1.6,x,y)};
+document.getElementById('zout').onclick=()=>{const [x,y]=centerClient();zoomAt(1/1.6,x,y)};
+document.getElementById('zfit').onclick=()=>animateTo({...FULL});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('.panel'))return;
+  const [x,y]=centerClient(),step=vb.w*0.12;
+  if(e.key==='+'||e.key==='=')zoomAt(1.4,x,y);
+  else if(e.key==='-'||e.key==='_')zoomAt(1/1.4,x,y);
+  else if(e.key==='ArrowLeft'){vb.x-=step;clamp();apply()}
+  else if(e.key==='ArrowRight'){vb.x+=step;clamp();apply()}
+  else if(e.key==='ArrowUp'){vb.y-=step;clamp();apply()}
+  else if(e.key==='ArrowDown'){vb.y+=step;clamp();apply()}
+  else return; e.preventDefault();
+});
+function dismissHint(){hint.classList.add('gone')}
+setTimeout(dismissHint,7000);
+
+// wire up stops on the map
+const gs=[...svg.querySelectorAll('g.stop')];
+const pos={};
+const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');ring.setAttribute('class','selring');ring.setAttribute('r','17');ring.style.display='none';
+gs.forEach((g,i)=>{const s=STOPS[i];g.dataset.n=s.n;g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',s.n+'. '+s.name+', '+s.st+', '+s.day);
+  const c=g.querySelectorAll('circle')[1]; pos[s.n]={x:+c.getAttribute('cx'),y:+c.getAttribute('cy'),g};
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(s.n,true)}});
+});
+if(gs[0])gs[0].parentNode.appendChild(ring);
+// stop coordinates are inside the map group: convert to svg viewBox units
+function svgPos(n){const p=pos[n];const m=svg.getCTM?null:null;
+  const c=p.g.querySelectorAll('circle')[1]; const pt=new DOMPoint(p.x,p.y).matrixTransform(svg.getScreenCTM().inverse().multiply(c.getScreenCTM())); return pt}
+
+// panel
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const MON='<svg viewBox="0 0 18 22" aria-hidden="true"><circle cx="9" cy="8" r="4.2"/><path d="M9 0.5v2.4M9 13.1v2.4M1.5 8h2.4M14.1 8h2.4M3.7 2.7l1.7 1.7M12.6 11.6l1.7 1.7M3.7 13.3l1.7-1.7M12.6 4.4l1.7-1.7" stroke="currentColor" stroke-width="1.3" style="stroke:#7a1f1a"/><path d="M8.2 15.5h1.6v3.2l3.2 2.3H5l3.2-2.3z"/></svg>';
+function renderList(){
+  let h='',last='';
+  STOPS.forEach(s=>{
+    if(s.day!==last){if(last)h+='</div>';h+=`<div class="day"><h2>${s.day} <span>· ${FEAST[s.day]}</span></h2>`;last=s.day}
+    h+=`<button type="button" class="srow" data-n="${s.n}"><span class="med">${s.n}</span><span>${esc(s.name)}, ${s.st}</span><span class="t">${s.arr}</span></button>`;
+  });
+  pbody.innerHTML=h+'</div>';
+  pbody.querySelectorAll('.srow').forEach(b=>b.onclick=()=>select(+b.dataset.n,true));
+}
+let cur=null;
+function select(n,zoom){
+  const s=STOPS[n-1]; cur=n;
+  gs.forEach(g=>g.classList.toggle('sel',+g.dataset.n===n));
+  const p=pos[n]; ring.setAttribute('cx',p.x);ring.setAttribute('cy',p.y);ring.style.display='';
+  pbody.innerHTML=`<button type="button" class="back" id="back">‹ All stops</button>
+   <div class="dtitle"><span class="med">${n}</span><h2>${esc(s.name)}<small>, ${s.st}</small></h2></div>
+   <p class="ddate">${s.day}, 2027</p><p class="dfeast">Feast: ${FEAST[s.day]}</p>
+   <div class="act">${MON}<span>${esc(s.act)}</span></div>
+   <dl class="facts">
+     <dt>Arrives</dt><dd>${s.arr}</dd>
+     <dt>Departs</dt><dd>${s.dep}</dd>
+     <dt>Time in port</dt><dd>${s.dur}</dd>
+     <dt>River mile</dt><dd>${s.mile}</dd>
+     ${s.dist?`<dt>From previous stop</dt><dd>${s.dist} · ${s.time} underway</dd>`:`<dt>Departure</dt><dd>Start of the pilgrimage</dd>`}
+   </dl>
+   <div class="steps"><button type="button" id="prev" ${n===1?'disabled':''}>‹ Previous stop</button><button type="button" id="next" ${n===14?'disabled':''}>Next stop ›</button></div>`;
+  document.getElementById('back').onclick=()=>{cur=null;ring.style.display='none';gs.forEach(g=>g.classList.remove('sel'));renderList()};
+  document.getElementById('prev').onclick=()=>select(n-1,true);
+  document.getElementById('next').onclick=()=>select(n+1,true);
+  pbody.scrollTop=0;
+  if(zoom){const c=svgPos(n);const w=Math.min(vb.w,320),h=w*FULL.h/FULL.w;
+    // on narrow screens the map pane is short; keep the stop centred
+    animateTo({x:c.x-w/2,y:c.y-h/2,w,h})}
+  dismissHint();
+}
+renderList();
+apply();
+})();
+</script>
 </body>
 </html>
