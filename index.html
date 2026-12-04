@@ -92,6 +92,10 @@ a{color:#7a3b16}
 .homebtn a{width:auto!important;display:flex!important;align-items:center;gap:6px;padding:0 10px;font:600 14px/30px var(--display)!important;letter-spacing:.05em;text-transform:uppercase;color:#22201c!important}
 .homebtn a:hover{color:var(--oxblood)!important}
 .homebtn svg{width:16px;height:16px;flex:none}
+#map:fullscreen{width:100%;height:100%!important;max-height:none;min-height:0}
+#map:-webkit-full-screen{width:100%;height:100%!important}
+#map.pseudo-full{position:fixed!important;inset:0;height:100%!important;min-height:0;z-index:10000}
+body.pseudo-full{overflow:hidden}
 </style>
 </head>
 <body>
@@ -226,6 +230,30 @@ const Home=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomU
   d.innerHTML='<a href="#" title="Zoom to the full extent of the route" role="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/><rect x="5" y="5" width="6" height="6" rx=".5" stroke-width="1.4"/></svg>Full extent</a>';
   L.DomEvent.on(d,'click',e=>{L.DomEvent.preventDefault(e);fitAll()});L.DomEvent.disableClickPropagation(d);return d}});
 new Home().addTo(map);
+
+// full screen toggle (browser Fullscreen API; falls back to filling the window where it isn't supported, e.g. iPhone)
+const mapEl=document.getElementById('map');
+const FS_IN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg>Full screen';
+const FS_OUT='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 1v5H1M15 6h-5V1M10 15v-5h5M1 10h5v5"/></svg>Exit full screen';
+const nativeFS=!!(mapEl.requestFullscreen||mapEl.webkitRequestFullscreen);
+let fsBtn;
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)||mapEl.classList.contains('pseudo-full');
+function syncFS(){const on=isFull();fsBtn.innerHTML=on?FS_OUT:FS_IN;fsBtn.title=on?'Exit full screen (Esc)':'Show the map full screen';setTimeout(()=>map.invalidateSize(),60)}
+function toggleFS(){
+  if(isFull()){
+    if(mapEl.classList.contains('pseudo-full')){mapEl.classList.remove('pseudo-full');document.body.classList.remove('pseudo-full');syncFS()}
+    else (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  }else if(nativeFS){
+    const r=(mapEl.requestFullscreen||mapEl.webkitRequestFullscreen).call(mapEl);
+    if(r&&r.catch)r.catch(()=>{mapEl.classList.add('pseudo-full');document.body.classList.add('pseudo-full');syncFS()});
+  }else{mapEl.classList.add('pseudo-full');document.body.classList.add('pseudo-full');syncFS()}
+}
+const FS=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar homebtn');
+  d.innerHTML='<a href="#" role="button"></a>';fsBtn=d.firstChild;
+  L.DomEvent.on(d,'click',e=>{L.DomEvent.preventDefault(e);toggleFS()});L.DomEvent.disableClickPropagation(d);return d}});
+new FS().addTo(map);syncFS();
+document.addEventListener('fullscreenchange',syncFS);document.addEventListener('webkitfullscreenchange',syncFS);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mapEl.classList.contains('pseudo-full'))toggleFS()});
 
 const bounds=L.latLngBounds(S.map(s=>[s.lat,s.lon]));
 function fitAll(){map.fitBounds(bounds,{padding:[24,24]})}
